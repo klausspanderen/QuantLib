@@ -1782,6 +1782,39 @@ BOOST_AUTO_TEST_CASE(testLowVolatilityHighDiscreteDividendBlackScholesMesher) {
     }
 }
 
+BOOST_AUTO_TEST_CASE(testNinePointOperatorApply) {
+    BOOST_TEST_MESSAGE("Testing Nine Point Operator apply ...");
+    
+    const ext::shared_ptr<FdmMesherComposite> mesher(
+        ext::make_shared<FdmMesherComposite>(
+            std::vector<ext::shared_ptr<Fdm1dMesher> >{
+                ext::make_shared<Concentrating1dMesher>(
+                    -1, 1.6, 5, std::pair<Real, Real>(0, 0.1)),
+                ext::make_shared<Concentrating1dMesher>(
+                    -3, 4, 7, std::pair<Real, Real>(1, 0.01)),
+                ext::make_shared<Uniform1dMesher>(-2, 1, 2),
+                ext::make_shared<Uniform1dMesher>(0.5, 1.5, 1),
+                ext::make_shared<Uniform1dMesher>(0.5, 1.5, 3)
+            }
+        )
+    );
+    
+    Array x(mesher->layout()->size());
+    MersenneTwisterUniformRng rng(1234);
+    for (Size i=0; i < x.size(); ++i) 
+        x[i] = rng.next().value - 0.5; 
+    
+    const Size n = mesher->layout()->dim().size();
+    for (Size d0=0; d0 < n; ++d0) 
+        for (Size d1=0; d1 < n; ++d1) 
+            if (d0 != d1) {
+                SecondOrderMixedDerivativeOp npo(d0, d1, mesher);
+                SparseMatrix sp = npo.toMatrix();
+
+                QL_CHECK_SMALL(Norm2(npo.apply(x) - prod(sp, x)), 100*QL_EPSILON);
+        }
+}
+
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE_END()
