@@ -109,6 +109,7 @@ namespace QuantLib {
         const Algorithm intAlgo_;
         const ext::shared_ptr<Integrator> integrator_;
         const ext::shared_ptr<GaussianQuadrature> gaussianQuadrature_;
+        mutable Size auxiliaryFunctionEvaluations_;
     };
 }
 

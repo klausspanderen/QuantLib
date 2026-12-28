@@ -3507,7 +3507,7 @@ BOOST_AUTO_TEST_CASE(testAsymptoticCVwithDifferentAlpha) {
                             const Real diff = std::abs(calculated - expected);
                             const Real tol = (engine.first != "AsymptoticChF")? 1e-6: 1e-10;
                             
-                            if (diff > tol) {
+                            if (std::isnan(diff) || diff > tol) {
                                 BOOST_ERROR("failed to reproduce Heston option values with "
                                             "AsymptoticChF "
                                         << "\n  calculated: " << calculated
@@ -3530,6 +3530,76 @@ BOOST_AUTO_TEST_CASE(testAsymptoticCVwithDifferentAlpha) {
 }
 
 
+
+BOOST_AUTO_TEST_CASE(testExponentialFittingHestonEngineWithHighRho) {
+    BOOST_TEST_MESSAGE("Testing exponential fitting Heston Engine for high rho values...");
+
+    SavedSettings backup;
+    
+    const Date settlementDate(17, October, 2026);
+    const Date maturityDate = settlementDate + Period(3, Days);//(5, July, 2027);
+    Settings::instance().evaluationDate() = settlementDate;
+
+    const DayCounter dayCounter = Actual365Fixed();
+    const Handle<YieldTermStructure> riskFreeTS(flatRate(0.0, dayCounter));
+    const Handle<YieldTermStructure> dividendTS(flatRate(0.0, dayCounter));
+
+    const Handle<Quote> s0(ext::make_shared<SimpleQuote>(1.0));
+
+    const Real strike= 1.0;
+    const Real v0    = 0.1;
+    const Real theta = v0;
+    const Real sigma = 100.0;
+    const Real kappa = 1.0;    
+    const std::vector<Real> rhos {
+        -0.9999, -0.999, -0.99, -0.9, -0.75, -0.5, 0, 0.5, 0.75, 0.9, 0.99, 0.999, 0.9999
+    };
+    
+    VanillaOption option(
+        ext::make_shared<PlainVanillaPayoff>(Option::Call, strike),
+        ext::make_shared<EuropeanExercise>(maturityDate)        
+    );
+    
+    for (Real rho: rhos) {
+        const ext::shared_ptr<HestonModel> model =
+        ext::make_shared<HestonModel>(
+            ext::make_shared<HestonProcess>(
+                riskFreeTS, dividendTS, s0, v0, kappa, theta, sigma, rho
+            )
+        );
+
+        option.setPricingEngine(
+            ext::make_shared<AnalyticHestonEngine>(
+                model,
+                AnalyticHestonEngine::OptimalCV,
+                FourierIntegration::expSinh(1e-16) 
+            )
+        );        
+        const Real expected = option.NPV();
+        
+        option.setPricingEngine(
+            ext::make_shared<ExponentialFittingHestonEngine>(
+                model,
+                ExponentialFittingHestonEngine::ControlVariate::OptimalCV,
+                Null<Real>(), -0.5
+            )
+        );
+        const Real calculated = option.NPV();
+        
+        option.setPricingEngine(            
+            ext::make_shared<AnalyticHestonEngine>(
+                model, 
+                AnalyticHestonEngine::OptimalCV,
+                FourierIntegration::gaussLaguerre(1000)
+            )
+
+        );
+        const Real plain = option.NPV();
+        
+        std::cout << std::setprecision(8) << rho << " " << expected << " " << std::abs(expected - calculated) 
+            << " " << std::abs(expected - plain) << std::endl;         
+    }
+}
 
 BOOST_AUTO_TEST_SUITE_END()
 

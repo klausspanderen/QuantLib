@@ -27,6 +27,8 @@
 #include <ql/pricingengines/vanilla/exponentialfittinghestonengine.hpp>
 #include <functional>
 
+#include <iostream>
+
 namespace QuantLib {
 
     namespace {
@@ -228,7 +230,6 @@ namespace QuantLib {
         const Real spot = process->s0()->value();
         QL_REQUIRE(spot > 0.0, "negative or null underlying given");
 
-        const Real freq = std::log(spot) - std::log(rd/dd) - std::log(strike);
 
         const Real fwd = spot * dd / rd;
 
@@ -237,6 +238,13 @@ namespace QuantLib {
         const Real theta = model_->theta();
         const Real sigma = model_->sigma();
         const Real rho   = model_->rho();
+
+        const Real phiImag = -(v0+t*kappa*theta)/sigma * rho;
+
+        const Real freq = std::log(spot) - std::log(rd/dd) - std::log(strike);
+
+        const Real phiFreq = phiImag + freq;
+
 
         QL_REQUIRE(cv_ != ControlVariate::Gatheral && cv_ != ControlVariate::BranchCorrection,
             "Gatheral and Branch-Correction are not supported as control-variate");
@@ -254,17 +262,18 @@ namespace QuantLib {
         const Real scalingFactor = (scaling_ == Null<Real>())
             ? (analyticCV != AnalyticHestonEngine::AsymptoticChF)
                     ? std::max(0.25, std::min(1000.0, 0.25/std::sqrt(0.5*vAvg*t)))
-                    : Real(1.0)
+                    : Real(1)
             : scaling_;
 
+            
         Size n;
         Real u;
-        if (std::fabs(freq) < 0.1) {
+        if (std::fabs(phiFreq) < 0.05) {
             n = 0;
             u = scalingFactor;
         }
         else {
-            const Real lookup = std::fabs(scalingFactor*freq);
+            const Real lookup = std::fabs(scalingFactor*phiFreq);
             n = std::min(Size(moneyness_.size() - 1),
                     Size(std::distance(moneyness_.begin(),
                         std::lower_bound(
@@ -277,7 +286,7 @@ namespace QuantLib {
             }
 
             const Real omega = moneyness_[n];
-            u = std::fabs(omega / freq);
+            u = std::fabs(omega / phiFreq);
         }
         const Size order = (sizeof(values4[0]) / sizeof(values4[0][0]) - 1) / 2;
 

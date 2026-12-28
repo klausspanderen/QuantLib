@@ -48,7 +48,9 @@ namespace QuantLib {
       : Integrator(QL_MAX_REAL, Null<Size>()),
         relTolerance_(relTolerance),
         tanh_sinh_(maxRefinements, minComplement) {}
-
+      
+      Real getRelTolerance() const { return relTolerance_; }   
+      
       protected:
         Real integrate(const std::function<Real(Real)>& f, Real a, Real b)
         const override {

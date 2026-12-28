@@ -39,7 +39,7 @@ set(QL_INSTALL_CMAKEDIR "lib/cmake/${PACKAGE_NAME}" CACHE STRING
     "Installation directory for CMake scripts")
 
 # Options
-option(QL_BUILD_EXAMPLES "Build examples" ON)
+option(QL_BUILD_EXAMPLES "Build examples" OFF)
 option(QL_BUILD_TEST_SUITE "Build test suite" ON)
 option(QL_BUILD_FUZZ_TEST_SUITE "Build fuzz test suite" OFF) 
 option(QL_ENABLE_OPENMP "Detect and use OpenMP" OFF)
@@ -52,7 +52,7 @@ option(QL_COMPILE_WARNING_AS_ERROR "Specify whether to treat warnings on compile
 option(QL_ERROR_FUNCTIONS "Error messages should include current function information" OFF)
 option(QL_ERROR_LINES "Error messages should include file and line information" OFF)
 option(QL_EXTRA_SAFETY_CHECKS "Extra safety checks should be performed" OFF)
-option(QL_HIGH_RESOLUTION_DATE "Enable date resolution down to microseconds" OFF)
+option(QL_HIGH_RESOLUTION_DATE "Enable date resolution down to microseconds" ON)
 option(QL_THROW_IN_CYCLES "Throw an exception when a notification loop is detected" OFF)
 option(QL_FASTER_LAZY_OBJECTS "Cause lazy objects to forward just the first notification instead of every one" ON)
 option(QL_NULL_AS_FUNCTIONS "Enable the implementation of Null as template functions" OFF)

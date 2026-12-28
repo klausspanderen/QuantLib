@@ -2067,6 +2067,7 @@ set(QL_HEADERS
     pricingengines/vanilla/mcvanillaengine.hpp
     pricingengines/vanilla/qdfpamericanengine.hpp
     pricingengines/vanilla/qdplusamericanengine.hpp
+    pricingengines/vanilla/multiprecisionhestonengine.hpp
     processes/batesprocess.hpp
     processes/blackscholesprocess.hpp
     processes/endeulerdiscretization.hpp

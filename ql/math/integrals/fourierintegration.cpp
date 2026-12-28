@@ -31,6 +31,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <iostream>
 
 namespace QuantLib {
 
@@ -112,11 +113,13 @@ namespace QuantLib {
 
     FourierIntegration::FourierIntegration(Algorithm intAlgo,
                                            ext::shared_ptr<Integrator> integrator)
-    : intAlgo_(intAlgo), integrator_(std::move(integrator)) {}
+    : intAlgo_(intAlgo), integrator_(std::move(integrator)),
+      auxiliaryFunctionEvaluations_(0) {}
 
     FourierIntegration::FourierIntegration(
         Algorithm intAlgo, ext::shared_ptr<GaussianQuadrature> gaussianQuadrature)
-    : intAlgo_(intAlgo), gaussianQuadrature_(std::move(gaussianQuadrature)) {}
+    : intAlgo_(intAlgo), gaussianQuadrature_(std::move(gaussianQuadrature)),
+      auxiliaryFunctionEvaluations_(0) {}
 
     FourierIntegration FourierIntegration::gaussLobatto(
        Real relTolerance, Real absTolerance, Size maxEvaluations, bool useConvergenceEstimate) {
@@ -180,19 +183,21 @@ namespace QuantLib {
 
     FourierIntegration FourierIntegration::expSinh(Real relTolerance) {
         return FourierIntegration(
-            ExpSinh, ext::make_shared<ExpSinhIntegral>(relTolerance));
+            ExpSinh, ext::make_shared<ExpSinhIntegral>(relTolerance, 15));
     }
 
     FourierIntegration FourierIntegration::tanhSinh(Real relTolerance) {
+        namespace policies = boost::math::policies;
+        
         return FourierIntegration(
-            TanhSinh, ext::make_shared<TanhSinhIntegral>(relTolerance));
+            TanhSinh, ext::make_shared<TanhSinhIntegral>(relTolerance, 15));
     }
     
     Size FourierIntegration::numberOfEvaluations() const {
         if (integrator_ != nullptr) {
-            return integrator_->numberOfEvaluations();
+            return integrator_->numberOfEvaluations() + auxiliaryFunctionEvaluations_;
         } else if (gaussianQuadrature_ != nullptr) {
-            return gaussianQuadrature_->order();
+            return gaussianQuadrature_->order() + auxiliaryFunctionEvaluations_;
         } else {
             QL_FAIL("neither Integrator nor GaussianQuadrature given");
         }
@@ -217,7 +222,7 @@ namespace QuantLib {
 
         switch(intAlgo_) {
           case GaussLaguerre:
-            retVal = (*gaussianQuadrature_)(f);
+            retVal = scaling*(*gaussianQuadrature_)([scaling, f](Real x) -> Real { return f(scaling*x);});
             break;
           case GaussLegendre:
           case GaussChebyshev:
@@ -225,12 +230,23 @@ namespace QuantLib {
             retVal = (*gaussianQuadrature_)(integrand1(c_inf, f));
             break;
           case ExpSinh:
-            retVal = scaling*(*integrator_)(
-                [scaling, f](Real x) -> Real { return f(scaling*x);},
-                0.0, std::numeric_limits<Real>::max());
+            retVal = (*integrator_)(f, 0.0, std::numeric_limits<Real>::max());
             break;
           case TanhSinh:
-            retVal = (*integrator_)(f, 0.0, std::numeric_limits<Real>::max());
+            try {
+                retVal = (*integrator_)(integrand2(c_inf, f), 0.0, 1.0);                
+            }
+            catch (const boost::math::evaluation_error& e) {
+                std::cout << "use fall back" << std::endl;
+                // use Exp-Sinh quadrature as a fall back
+                const Real tol = ext::dynamic_pointer_cast<TanhSinhIntegral>(integrator_)->getRelTolerance();
+                ExpSinhIntegral integrator(tol);
+                retVal = scaling*integrator(
+                    [scaling, f](Real x) -> Real { return f(scaling*x);},
+                    0.0, std::numeric_limits<Real>::max()
+                );
+                auxiliaryFunctionEvaluations_ = integrator.numberOfEvaluations();
+            }
             break;            
           case Simpson:
           case Trapezoid:
@@ -283,5 +299,5 @@ namespace QuantLib {
         catch (const Error&) {
             return uMax;
         }
-    }
+    }    
 }

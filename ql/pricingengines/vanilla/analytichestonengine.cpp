@@ -37,6 +37,12 @@
 #include <limits>
 #include <utility>
 
+#include <ql/math/integrals/tanhsinhintegral.hpp>
+#include <iostream>
+#include <boost/multiprecision/gmp.hpp>
+#include <boost/multiprecision/mpfr.hpp>
+#include <boost/math/distributions/normal.hpp>
+
 #if defined(QL_PATCH_MSVC)
 #pragma warning(disable: 4180)
 #endif
@@ -235,7 +241,7 @@ namespace QuantLib {
     }
 
     Real AnalyticHestonEngine::OptimalAlpha::alphaMax(Real strike) const {
-        const Real eps = 1e-8;
+        const Real eps = 1e4*QL_EPSILON;
         const auto cm = [this](Real k) -> Real { return M(k) - t_; };
 
         Real alpha_max;
@@ -278,7 +284,7 @@ namespace QuantLib {
     AnalyticHestonEngine::OptimalAlpha::alphaGreaterZero(Real strike) const {
         const Real alpha_max = alphaMax(strike);
 
-        return findMinima(eps_, std::max(2*eps_, (1.0-1e-6)*alpha_max), strike);
+        return findMinima(eps_, std::max(2*eps_, (1.0-1e4*QL_EPSILON)*alpha_max), strike);
     }
 
     Real AnalyticHestonEngine::OptimalAlpha::alphaMin(Real strike) const {
@@ -319,7 +325,8 @@ namespace QuantLib {
                     return greaterZero.first;
                 }
             }
-            catch (const Error&) {
+            catch (const Error& e) {
+                std::cout << "error " << e.what() << std::endl;
                 return -0.5;
             }
             break;
@@ -401,6 +408,31 @@ namespace QuantLib {
         const Real sigma = enginePtr->model_->sigma();
         const Real rho   = enginePtr->model_->rho();
 
+        const Real s = std::sqrt(1 - rho*rho);
+        phi_ = -(v0+term*kappa*theta)/sigma * std::complex<Real>(s, rho);
+
+        const Real a = sigma * s;
+        const Real b = (0.5*sigma - rho*kappa)/s;
+        const std::complex<Real> l(0.5, -0.5*rho/s);
+        const std::complex<Real> B = (
+             std::complex<Real>(0, b-a) - (rho*sigma*b - kappa*a)/(2.0*a*l)
+         )/(2.0*a*a*l);
+
+         psi_ = kappa*theta/(sigma*sigma)
+              *(term*std::complex<Real>(kappa, -b) - 2.0*std::log(l))
+              + v0*B - std::complex<Real>(0, alpha_ + 1.0)*phi_;
+              
+        const Real a1 = 2.0*b/a, a2 = kappa*kappa/(a*a);
+        const Real y1 = -0.5/a, y2 = a1/(4*a), y3 = (0.5*a2 + 3/8.0*a1*a1)/(2.0*a);
+        
+        const std::complex<Real> K1 = 
+            -std::complex<Real>(-y2*(rho * sigma), y2*a) - std::complex<Real>(kappa, -b)*0.5/a;
+                                       
+        zeta_ = (kappa*theta/(sigma*sigma)) * (-(kappa*kappa + b*b)/(2*a)*term + 2.0*K1/l) 
+            + v0*(y1 * (K1*K1/(l*l*l) 
+                  + std::complex<Real>(0.0, -rho * sigma*y3 + y2*kappa)/(l*l)) 
+                  + std::complex<Real>(0.0, y2 + y1)*K1/(l*l) + (y3 - y2)/l);
+                                 
         switch(cpxLog_) {
           case AndersenPiterbarg:
               vAvg_ = (1-std::exp(-kappa*term))*(v0 - theta)
@@ -409,30 +441,22 @@ namespace QuantLib {
           case AndersenPiterbargOptCV:
             {
               const Real b = 1.0 + alpha_;
-              vAvg_ = -2.0*std::log(enginePtr->chF(
-                           std::complex<Real>(0, -b), term).real())/(term*(b - b*b));
+              vAvg_ = std::max(QL_EPSILON, 
+                -2.0*std::log(enginePtr->chF(
+                     std::complex<Real>(0, -b), term).real())/(term*(b - b*b)));
             }   
           break;
           case AsymptoticChF:
             {
-              const Real s = std::sqrt(1 - rho*rho);
-              phi_ = -(v0+term*kappa*theta)/sigma * std::complex<Real>(s, rho);
-
-              const Real a = sigma * s;
-              const Real b = (0.5*sigma - rho*kappa)/s;
-              const std::complex<Real> l(0.5, -0.5*rho/s);
-              const std::complex<Real> B = (
-                   std::complex<Real>(0, b-a) - (rho*sigma*b - kappa*a)/(2.0*a*l)
-               )/(2.0*a*a*l);
-               
-               psi_ = kappa*theta/(sigma*sigma)
-                    *(term*std::complex<Real>(kappa, -b) - 2.0*std::log(l))
-                    + v0*B - std::complex<Real>(0, alpha_ + 1.0)*phi_;
             }
             [[fallthrough]];
           case AngledContour:
-            vAvg_ = (1-std::exp(-kappa*term))*(v0 - theta)
-                      /(kappa*term) + theta;
+            {
+              const Real b = 1.0 + alpha_;
+              vAvg_ = std::max(QL_EPSILON, 
+                -2.0*std::log(enginePtr->chF(
+                     std::complex<Real>(0, -b), term).real())/(term*(b - b*b)));
+            }
             [[fallthrough]];
           case AngledContourNoCV:
             {
@@ -468,11 +492,11 @@ namespace QuantLib {
             else if (cpxLog_ == AsymptoticChF)
                 phiBS = std::exp(-u*tanPhi_*freq_ + u*std::complex<Real>(1, tanPhi_)*phi_ + psi_);
 
-            const std::complex<Real> v = enginePtr_->lnChF(hPrime, term_);            
+            const std::complex<Real> v = enginePtr_->lnChF(hPrime, term_);
             const std::complex<Real> chf_v = 
                 (v.real() == -std::numeric_limits<Real>::infinity())
                 ? 0.0: std::exp(-u*tanPhi_*freq_ + v);
-                            
+                                            
             return (
                 std::exp(std::complex<Real>(0.0, u*freq_)) 
                 * std::complex<Real>(1, tanPhi_) * (phiBS - chf_v)/(h_u*hPrime)
@@ -497,9 +521,16 @@ namespace QuantLib {
     Real AnalyticHestonEngine::AP_Helper::controlVariateValue() const {
         if (   cpxLog_ == AngledContour
             || cpxLog_ == AndersenPiterbarg || cpxLog_ == AndersenPiterbargOptCV) {
-              return BlackCalculator(
-                  Option::Call, strike_, fwd_, std::sqrt(vAvg_*term_))
-                      .value();
+                using T = typename boost::multiprecision::number<boost::multiprecision::mpfr_float_backend<200, boost::multiprecision::allocate_stack>>;
+                const T v = sqrt(T(vAvg_)*T(term_));
+                const T d1 = (log(T(fwd_)/strike_) + T(0.5)*T(vAvg_)*T(term_))/v;
+                const T d2 = d1 - v;
+                const boost::math::normal_distribution<T> n(T(0), T(1));
+                                
+                return (T(fwd_)*boost::math::cdf(n, d1) - T(strike_)*boost::math::cdf(n, d2)).convert_to<Real>();
+
+             return BlackCalculator(Option::Call, strike_, fwd_, std::sqrt(vAvg_*term_))
+                  .value();
         }
         else if (cpxLog_ == AsymptoticChF) {
             using namespace ExponentialIntegral;
@@ -805,7 +836,7 @@ namespace QuantLib {
 
             const Real h_cv =
                 fwd/M_PI*integration_->calculate(c_inf, cvHelper, uM, scalingFactor);
-
+                
             evaluations_ += integration_->numberOfEvaluations();
 
             switch (payoff->optionType())

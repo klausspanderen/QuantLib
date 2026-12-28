@@ -214,7 +214,7 @@ namespace QuantLib {
         const AnalyticHestonEngine* const enginePtr_;
         const Real alpha_, s_alpha_;
         Real vAvg_, tanPhi_;
-        std::complex<Real> phi_, psi_;
+        std::complex<Real> phi_, psi_, zeta_;
     };
 
 

@@ -188,6 +188,7 @@ set(QL_TEST_SOURCES
     zabr.cpp
     zerocouponswap.cpp
     zigguratgaussian.cpp
+    multiprecisionhestonengine.cpp 
 )
 
 set(QL_TEST_HEADERS
@@ -209,7 +210,7 @@ if (QL_BUILD_TEST_SUITE)
         # for Unity builds, we need to add /bigobj
         target_compile_options(ql_test PUBLIC "/bigobj")
     endif()
-    target_link_libraries(ql_test PUBLIC ql_library ${QL_THREAD_LIBRARIES})
+    target_link_libraries(ql_test PUBLIC ql_library ${QL_THREAD_LIBRARIES} -lgmp -lmpfr)
 
 
     add_executable(ql_test_suite quantlibtestsuite.cpp)
