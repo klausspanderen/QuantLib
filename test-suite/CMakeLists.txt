@@ -36,6 +36,7 @@ set(QL_TEST_SOURCES
     cms_normal.cpp
     cmsspread.cpp
     commodityunitofmeasure.cpp
+    energybasisswap.cpp
     compiledboostversion.cpp
     compoundoption.cpp
     convertiblebonds.cpp
@@ -84,6 +85,7 @@ set(QL_TEST_SOURCES
     gaussianquadratures.cpp
     gjrgarchmodel.cpp
     gsr.cpp
+    handles.cpp
     hestonmodel.cpp
     hestonslvmodel.cpp
     himalayaoption.cpp
@@ -108,6 +110,7 @@ set(QL_TEST_SOURCES
     linearleastsquaresregression.cpp
     lookbackoptions.cpp
     lowdiscrepancysequences.cpp
+    makecrosscurrencyswap.cpp
     margrabeoption.cpp
     marketmodel.cpp
     marketmodel_cms.cpp

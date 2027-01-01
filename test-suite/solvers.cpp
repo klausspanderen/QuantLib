@@ -102,8 +102,8 @@ class Probe {
         result_ = x;
         return previous_ + offset_ - x*x;
     }
-    Real derivative(Real x) const { return 2.0*x; }
-    Real secondDerivative(Real x) const { return 2.0; }
+    Real derivative(Real x) const { return -2.0*x; }
+    Real secondDerivative(Real x) const { return -2.0; }
   private:
     Real& result_;
     Real previous_;
@@ -197,6 +197,78 @@ BOOST_AUTO_TEST_CASE(testNewton) {
     test_solver(Newton(), "Newton", 1.0e-12);
 }
 
+// f(x) = x^3 - 8 has the root 2 and a derivative that vanishes at 0
+class CubicMinusEight {
+  public:
+    Real operator()(Real x) const { return x*x*x - 8.0; }
+    Real derivative(Real x) const { return 3.0*x*x; }
+    Real secondDerivative(Real x) const { return 6.0*x; }
+};
+
+// f(x) = tanh(x - 2) has root 2; at 25, tanh(x - 2) rounds to 1,
+// so the computed derivative 1 - tanh(x - 2)^2 is zero.
+class ShiftedTanh {
+  public:
+    Real operator()(Real x) const { return std::tanh(x-2.0); }
+    Real derivative(Real x) const {
+        const Real t = std::tanh(x-2.0);
+        return 1.0-t*t;
+    }
+    Real secondDerivative(Real x) const {
+        const Real t = std::tanh(x-2.0);
+        return -2.0*t*(1.0-t*t);
+    }
+};
+
+// records the arguments of the function calls
+template <class F>
+class Recorder {
+  public:
+    Real operator()(Real x) const {
+        arguments_.push_back(x);
+        return f_(x);
+    }
+    Real derivative(Real x) const { return f_.derivative(x); }
+    Real secondDerivative(Real x) const { return f_.secondDerivative(x); }
+    mutable std::vector<Real> arguments_;
+  private:
+    F f_;
+};
+
+template <class S, class F>
+void test_fallback(const S& solver, const std::string& name, const F& f,
+                   Real expected, Real guess, Real xMin, Real xMax) {
+    Real accuracy = 1.0e-10;
+    BOOST_TEST_CONTEXT(name << " solver, guess " << guess) {
+        try {
+            Real root = solver.solve(f, accuracy, guess, xMin, xMax);
+            QL_CHECK_SMALL(root - expected, accuracy);
+        } catch (std::exception& e) {
+            BOOST_ERROR("solver failed: " << e.what());
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testNewtonAndHalleyFallback) {
+    BOOST_TEST_MESSAGE("Testing fallback of Newton and Halley solvers to Newton-safe solver...");
+
+    // the derivative is zero at the guess: Newton's step is infinite and
+    // Halley's is not a number, so they have to give up on them
+    test_fallback(Newton(), "Newton", CubicMinusEight(), 2.0, 0.0, -1.0, 5.0);
+    test_fallback(Halley(), "Halley", CubicMinusEight(), 2.0, 0.0, -1.0, 5.0);
+    test_fallback(Newton(), "Newton", ShiftedTanh(), 2.0, 25.0, -20.0, 30.0);
+    test_fallback(Halley(), "Halley", ShiftedTanh(), 2.0, 25.0, -20.0, 30.0);
+
+    // The derivative is tiny, so the step is finite but takes the iterate far
+    // out of the bracket. The Newton-safe solver must start again from the
+    // guess, not from an iterate reconstructed by adding the step back.
+    Real guess = 1.0e-9;
+    Recorder<CubicMinusEight> f;
+    test_fallback(Newton(), "Newton", f, 2.0, guess, -1.0, 5.0);
+    // the first call is made by the Newton solver, the second by the other one
+    BOOST_CHECK_GE(std::count(f.arguments_.begin(), f.arguments_.end(), guess), 2);
+}
+
 BOOST_AUTO_TEST_CASE(testNewtonSafe) {
     BOOST_TEST_MESSAGE("Testing Newton-safe solver...");
     test_solver(NewtonSafe(), "NewtonSafe", 1.0e-9);
@@ -204,7 +276,171 @@ BOOST_AUTO_TEST_CASE(testNewtonSafe) {
 
 BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafe) {
     BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe solver...");
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    test_solver(solver, "FiniteDifferenceNewtonSafe", 1.0e-6);
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeDefault) {
+    BOOST_TEST_MESSAGE("Testing the default finite-difference Newton-safe convergence test...");
+
     test_solver(FiniteDifferenceNewtonSafe(), "FiniteDifferenceNewtonSafe", Null<Real>());
+
+    Size calls = 0;
+    auto f = [&calls](Real x) -> Real {
+        ++calls;
+        return x - 1.0;
+    };
+    // The legacy step-size exit returns the root before evaluating it.
+    Real root = FiniteDifferenceNewtonSafe().solve(f, 0.5, 0.75, 0.0, 2.0);
+    BOOST_CHECK_EQUAL(root, Real(1.0));
+    BOOST_CHECK_EQUAL(calls, Size(3));
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeSmallStep) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe convergence after a small step...");
+
+    auto f = [](Real x) -> Real { return 20.0*x*x*x*x*x - 0.01; };
+    Real accuracy = 0.001;
+    Real expected = std::pow(0.01/20.0, 1.0/5.0);
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    Real root = solver.solve(f, accuracy, 0.35, -1.75, 5.25);
+    QL_CHECK_SMALL(root - expected, accuracy);
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeResidualReduction) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe convergence "
+                       "after residual reduction...");
+
+    Real expected = 0.05;
+    auto f = [=](Real x) -> Real {
+        return 1000.0*(x*x*x - expected*expected*expected) + (x - expected)
+            + 0.6*(std::tanh(10000.0*x) - std::tanh(10000.0*expected));
+    };
+    Real accuracy = 0.001;
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    Real root = solver.solve(f, accuracy, 0.0, -1.0, 5.0);
+    QL_CHECK_SMALL(root - expected, accuracy);
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeEvaluationLimit) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe function evaluation limits...");
+
+    for (Size budget = 2; budget <= 6; ++budget) {
+        BOOST_TEST_CONTEXT("evaluation limit " << budget) {
+            Size calls = 0;
+            auto f = [&](Real x) -> Real {
+                ++calls;
+                return 20.0*x*x*x*x*x - 0.01;
+            };
+            FiniteDifferenceNewtonSafe solver;
+            solver.setConvergenceSafeguard(true);
+            solver.setMaxEvaluations(budget);
+            BOOST_CHECK_EXCEPTION(solver.solve(f, 0.001, 0.35, -1.75, 5.25), Error,
+                                  ExpectedErrorMessage("maximum number of function evaluations"));
+            BOOST_CHECK_EQUAL(calls, budget);
+        }
+    }
+
+    // A zero initial slope forces bisection and the extra endpoint evaluation.
+    const Real scale = 8*QL_EPSILON;
+    Size calls = 0;
+    auto f = [&](Real x) -> Real {
+        ++calls;
+        Real t = (x-1.0)/scale;
+        return (t+1.0)*(t+1.0)-4.0;
+    };
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    solver.setMaxEvaluations(4);
+    BOOST_CHECK_EXCEPTION(solver.solve(f, QL_EPSILON, 1.0, 1.0-2*scale, 1.0+4*scale),
+                          Error, ExpectedErrorMessage("maximum number of function evaluations"));
+    BOOST_CHECK_EQUAL(calls, Size(4));
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeConvergenceAtLimit) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe convergence "
+                       "at the evaluation limit...");
+
+    struct Case {
+        Real accuracy, guess, xMin, xMax;
+        Size budget;
+    };
+    const Case cases[] = {
+        {0.01,   0.9999, 0.999, 1.001, 3}, // an already narrow bracket
+        {1.0e-8, 1.0,    0.0,   2.0,   3}, // an exact initial root
+        {0.1,    1.1,    0.0,   2.0,   5}  // a successful probe on the last call
+    };
+    for (const auto& c : cases) {
+        BOOST_TEST_CONTEXT("accuracy " << c.accuracy << ", evaluation limit " << c.budget) {
+            Size calls = 0;
+            Real last = Null<Real>();
+            auto f = [&](Real x) -> Real {
+                ++calls;
+                last = x;
+                return x*x-1.0;
+            };
+            FiniteDifferenceNewtonSafe solver;
+            solver.setConvergenceSafeguard(true);
+            solver.setMaxEvaluations(c.budget);
+            Real root = solver.solve(f, c.accuracy, c.guess, c.xMin, c.xMax);
+            QL_CHECK_SMALL(root-1.0, c.accuracy);
+            QL_CHECK_SMALL(root-last, 2*QL_EPSILON);
+            BOOST_CHECK_EQUAL(calls, c.budget);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeRoundedProbe) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe convergence with rounded probes...");
+
+    const Real shift = 1.0/QL_EPSILON;
+    const Real accuracy = 0.6;
+    const Size budget = 100;
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    solver.setMaxEvaluations(budget);
+    for (Real expected : std::vector<Real>{0.2, 0.8}) {
+        BOOST_TEST_CONTEXT("root offset " << expected) {
+            Size calls = 0;
+            auto f = [=, &calls](Real x) -> Real {
+                ++calls;
+                Real t = x-shift;
+                return t*t*t-expected*expected*expected;
+            };
+            try {
+                Real root = solver.solve(f, accuracy, shift, shift-2.0, shift+4.0);
+                // Compare offsets so rounding the expected root cannot hide the error.
+                QL_CHECK_SMALL((root-shift)-expected, accuracy);
+            } catch (const Error& e) {
+                const ExpectedErrorMessage expectedError(
+                    calls == budget ? "maximum number of function evaluations"
+                                    : "root could not be certified within the requested accuracy");
+                BOOST_CHECK(expectedError(e));
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(testFiniteDifferenceNewtonSafeCertificationFailure) {
+    BOOST_TEST_MESSAGE("Testing finite-difference Newton-safe certification failure...");
+
+    // At this scale even the full-accuracy probe rounds back to the guess.
+    const Real guess = 65536.0;
+    const Real accuracy = QL_EPSILON;
+    Size calls = 0;
+    auto f = [&](Real x) -> Real {
+        ++calls;
+        return (x-guess) - 0.5*accuracy;
+    };
+    FiniteDifferenceNewtonSafe solver;
+    solver.setConvergenceSafeguard(true);
+    BOOST_CHECK_EXCEPTION(solver.solve(f, accuracy, guess, guess-1.0, guess+1.0), Error,
+                          ExpectedErrorMessage("root could not be certified within the "
+                                               "requested accuracy"));
+    BOOST_CHECK_EQUAL(calls, Size(4));
 }
 
 BOOST_AUTO_TEST_CASE(testRidder) {

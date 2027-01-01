@@ -93,6 +93,8 @@ namespace QuantLib {
         QL_ENSURE(redemptions_.size() == 1, "multiple redemptions created");
 
         registerWith(iborIndex);
+        for (const auto& cashflow : cashflows_)
+            registerWith(cashflow);
     }
 
     FloatingCatBond::FloatingCatBond(Natural settlementDays,
@@ -133,8 +135,12 @@ namespace QuantLib {
             break;
           case DateGeneration::Zero:
           case DateGeneration::ThirdWednesday:
+          case DateGeneration::ThirdWednesdayInclusive:
           case DateGeneration::Twentieth:
           case DateGeneration::TwentiethIMM:
+          case DateGeneration::OldCDS:
+          case DateGeneration::CDS:
+          case DateGeneration::CDS2015:
             QL_FAIL("stub date (" << stubDate << ") not allowed with " <<
                     rule << " DateGeneration::Rule");
           default:
@@ -163,6 +169,8 @@ namespace QuantLib {
         QL_ENSURE(redemptions_.size() == 1, "multiple redemptions created");
 
         registerWith(iborIndex);
+        for (const auto& cashflow : cashflows_)
+            registerWith(cashflow);
     }
 
 }

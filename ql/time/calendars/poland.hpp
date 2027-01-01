@@ -42,8 +42,16 @@ namespace QuantLib {
         <li>Assumption of the Blessed Virgin Mary, August 15th</li>
         <li>All Saints Day, November 1st</li>
         <li>Independence Day, November 11th</li>
+        <li>Christmas Eve, December 24th (since 2025)</li>
         <li>Christmas, December 25th</li>
         <li>2nd Day of Christmas, December 26th</li>
+        </ul>
+
+        Additional holidays for the Warsaw stock exchange:
+        <ul>
+        <li>Good Friday</li>
+        <li>Christmas Eve, December 24th</li>
+        <li>New Year's Eve, December 31st</li>
         </ul>
 
         \ingroup calendars

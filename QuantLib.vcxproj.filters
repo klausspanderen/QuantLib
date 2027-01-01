@@ -307,6 +307,9 @@
     <Filter Include="experimental\termstructures">
       <UniqueIdentifier>{8a1123c5-a617-4cf2-93df-e554735531ae}</UniqueIdentifier>
     </Filter>
+    <Filter Include="experimental\termstructures\jacobian">
+      <UniqueIdentifier>{8b64a5d3-2c5a-4b8e-9a41-7f1e2d4c9b01}</UniqueIdentifier>
+    </Filter>
     <Filter Include="experimental\variancegamma">
       <UniqueIdentifier>{12b22ebc-4102-4d94-b640-8490b20365b7}</UniqueIdentifier>
     </Filter>
@@ -672,6 +675,9 @@
     <ClInclude Include="ql\indexes\ibor\kofr.hpp">
       <Filter>indexes\ibor</Filter>
     </ClInclude>
+    <ClInclude Include="ql\indexes\ibor\krwcd.hpp">
+      <Filter>indexes\ibor</Filter>
+    </ClInclude>
     <ClInclude Include="ql\indexes\ibor\libor.hpp">
       <Filter>indexes\ibor</Filter>
     </ClInclude>
@@ -880,6 +886,12 @@
       <Filter>instruments</Filter>
     </ClInclude>
     <ClInclude Include="ql\instruments\makecms.hpp">
+      <Filter>instruments</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\instruments\makeconstnotionalcrosscurrencybasisswap.hpp">
+      <Filter>instruments</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\instruments\makeconstnotionalcrosscurrencyfixedvsfloatingswap.hpp">
       <Filter>instruments</Filter>
     </ClInclude>
     <ClInclude Include="ql\instruments\makemultipleresetsswap.hpp">
@@ -2457,6 +2469,9 @@
     <ClInclude Include="ql\processes\stochasticprocessarray.hpp">
       <Filter>processes</Filter>
     </ClInclude>
+    <ClInclude Include="ql\processes\pathindependentcache.hpp">
+      <Filter>processes</Filter>
+    </ClInclude>
     <ClInclude Include="ql\pricingengines\all.hpp">
       <Filter>pricingengines</Filter>
     </ClInclude>
@@ -3297,6 +3312,9 @@
     <ClInclude Include="ql\experimental\fx\fxresetcashflows.hpp">
       <Filter>experimental\fx</Filter>
     </ClInclude>
+    <ClInclude Include="ql\experimental\fx\makemtmcrosscurrencybasisswap.hpp">
+      <Filter>experimental\fx</Filter>
+    </ClInclude>
     <ClInclude Include="ql\experimental\fx\mtmcrosscurrencybasisswap.hpp">
       <Filter>experimental\fx</Filter>
     </ClInclude>
@@ -4077,6 +4095,9 @@
     <ClInclude Include="ql\methods\finitedifferences\stepconditions\fdmbermudanstepcondition.hpp">
       <Filter>methods\finitedifferences\stepconditions</Filter>
     </ClInclude>
+    <ClInclude Include="ql\methods\finitedifferences\stepconditions\fdmpointhistorycondition.hpp">
+      <Filter>methods\finitedifferences\stepconditions</Filter>
+    </ClInclude>
     <ClInclude Include="ql\methods\finitedifferences\stepconditions\fdmsimplestoragecondition.hpp">
       <Filter>methods\finitedifferences\stepconditions</Filter>
     </ClInclude>
@@ -4482,6 +4503,27 @@
     <ClInclude Include="ql\experimental\termstructures\crosscurrencyratehelpers.hpp">
       <Filter>experimental\termstructures</Filter>
     </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\all.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\bootstrapequationjacobian.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\curvechainrulecalculator.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\curvecrossjacobian.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\curvejacobiangraph.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\jacobian\curvesensitivitypropagation.hpp">
+      <Filter>experimental\termstructures\jacobian</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\experimental\termstructures\quotesensitivitycalculator.hpp">
+      <Filter>experimental\termstructures</Filter>
+    </ClInclude>
     <ClInclude Include="ql\experimental\termstructures\overnightindexedfundingratehelper.hpp">
       <Filter>experimental\termstructures</Filter>
     </ClInclude>
@@ -4522,6 +4564,9 @@
       <Filter>models\equity</Filter>
     </ClInclude>
     <ClInclude Include="ql\models\equity\hestonslvmcmodel.hpp">
+      <Filter>models\equity</Filter>
+    </ClInclude>
+    <ClInclude Include="ql\models\equity\hestonsmallsigmaexpansion.hpp">
       <Filter>models\equity</Filter>
     </ClInclude>
     <ClInclude Include="ql\pricingengines\barrier\fdhestondoublebarrierengine.hpp">
@@ -4926,6 +4971,12 @@
       <Filter>instruments</Filter>
     </ClCompile>
     <ClCompile Include="ql\instruments\makecms.cpp">
+      <Filter>instruments</Filter>
+    </ClCompile>
+    <ClCompile Include="ql\instruments\makeconstnotionalcrosscurrencybasisswap.cpp">
+      <Filter>instruments</Filter>
+    </ClCompile>
+    <ClCompile Include="ql\instruments\makeconstnotionalcrosscurrencyfixedvsfloatingswap.cpp">
       <Filter>instruments</Filter>
     </ClCompile>
     <ClCompile Include="ql\instruments\makemultipleresetsswap.cpp">
@@ -7078,6 +7129,9 @@
     <ClCompile Include="ql\methods\finitedifferences\stepconditions\fdmbermudanstepcondition.cpp">
       <Filter>methods\finitedifferences\stepconditions</Filter>
     </ClCompile>
+    <ClCompile Include="ql\methods\finitedifferences\stepconditions\fdmpointhistorycondition.cpp">
+      <Filter>methods\finitedifferences\stepconditions</Filter>
+    </ClCompile>
     <ClCompile Include="ql\methods\finitedifferences\stepconditions\fdmsimplestoragecondition.cpp">
       <Filter>methods\finitedifferences\stepconditions</Filter>
     </ClCompile>
@@ -7399,6 +7453,9 @@
     <ClCompile Include="ql\experimental\fx\fxresetcashflows.cpp">
       <Filter>experimental\fx</Filter>
     </ClCompile>
+    <ClCompile Include="ql\experimental\fx\makemtmcrosscurrencybasisswap.cpp">
+      <Filter>experimental\fx</Filter>
+    </ClCompile>
     <ClCompile Include="ql\experimental\fx\mtmcrosscurrencybasisswap.cpp">
       <Filter>experimental\fx</Filter>
     </ClCompile>
@@ -7406,6 +7463,9 @@
       <Filter>experimental\termstructures</Filter>
     </ClCompile>
     <ClCompile Include="ql\experimental\termstructures\crosscurrencyratehelpers.cpp">
+      <Filter>experimental\termstructures</Filter>
+    </ClCompile>
+    <ClCompile Include="ql\experimental\termstructures\quotesensitivitycalculator.cpp">
       <Filter>experimental\termstructures</Filter>
     </ClCompile>
     <ClCompile Include="ql\experimental\termstructures\overnightindexedfundingratehelper.cpp">
@@ -7451,6 +7511,9 @@
       <Filter>models\equity</Filter>
     </ClCompile>
     <ClCompile Include="ql\models\equity\hestonslvmcmodel.cpp">
+      <Filter>models\equity</Filter>
+    </ClCompile>
+    <ClCompile Include="ql\models\equity\hestonsmallsigmaexpansion.cpp">
       <Filter>models\equity</Filter>
     </ClCompile>
     <ClCompile Include="ql\pricingengines\barrier\fdhestondoublebarrierengine.cpp">

@@ -63,6 +63,8 @@ namespace QuantLib {
             || (d == 1  && m == November)
             // Independence Day
             || (d ==11  && m == November)
+            // Christmas Eve (since 2025)
+            || (d == 24 && m == December && y >= 2025)
             // Christmas
             || (d == 25 && m == December)
             // 2nd Day of Christmas
@@ -75,11 +77,14 @@ namespace QuantLib {
     bool Poland::WseImpl::isBusinessDay(const Date& date) const {
         // Additional holidays for Warsaw Stock Exchange
         // see https://www.gpw.pl/session-details
-        Day d = date.dayOfMonth();
+        Day d = date.dayOfMonth(), dd = date.dayOfYear();
         Month m = date.month();
+        Day em = easterMonday(date.year());
 
         if (
-            (d == 24  && m == December)
+            // Good Friday
+            (dd == em-3)
+            || (d == 24  && m == December)
             || (d == 31  && m == December)
             ) return false; // NOLINT(readability-simplify-boolean-expr)
 
